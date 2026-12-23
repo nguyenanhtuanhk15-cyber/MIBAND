@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Mi Band – Công cụ thông báo</title>
+<!-- Nếu dùng tiện ích WebBLE cho Safari, có thể thêm script cầu nối của họ ở đây.
+     Trang này cũng tự nhận navigator.webble nên không bắt buộc. -->
+<style>
+  :root{--bg:#f4f6f9;--card:#fff;--line:#e3e7ee;--text:#1d2433;--muted:#6b7487;--accent:#ff6a00;--ok:#15803d;--err:#c62828;--warn:#b45309}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);font-size:15px;line-height:1.45;padding:env(safe-area-inset-top) 0 40px}
+  header{background:#111827;color:#fff;padding:16px 18px}
+  header h1{margin:0;font-size:18px}
+  header p{margin:4px 0 0;color:#cbd5e1;font-size:13px}
+  main{max-width:760px;margin:0 auto;padding:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+  .card h2{font-size:16px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+  .card h2 .n{background:var(--accent);color:#fff;border-radius:50%;width:22px;height:22px;display:inline-grid;place-items:center;font-size:12px}
+  button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px 14px;cursor:pointer;font-weight:600}
+  button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.sm{padding:5px 10px;font-size:13px;font-weight:500}
+  button:disabled{opacity:.5}
+  input[type=text],input[type=password],textarea{font:inherit;width:100%;border:1px solid #cfd5df;border-radius:9px;padding:9px 11px;background:#fff}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .muted{color:var(--muted)} .small{font-size:13px}
+  .ok{color:var(--ok)} .err{color:var(--err)} .warn{color:var(--warn)}
+  .pill{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;background:#eef0f4}
+  .pill.ok{background:#e6f6ec}.pill.err{background:#fdecec}.pill.warn{background:#fff4e0}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
+  .kv b{font-weight:600;color:var(--muted)}
+  .svc{border:1px solid var(--line);border-radius:9px;margin:8px 0;overflow:hidden}
+  .svc>div:first-child{background:#f7f8fb;padding:7px 10px;font-weight:600;font-size:13px;word-break:break-all}
+  .chr{padding:8px 10px;border-top:1px solid var(--line);font-size:13px}
+  .chr code{word-break:break-all}
+  code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px}
+  #log{background:#0f172a;color:#d1fae5;border-radius:9px;padding:10px;height:260px;overflow:auto;font-family:ui-monospace,Menlo,monospace;font-size:12px;white-space:pre-wrap;word-break:break-all}
+  #log .e{color:#fca5a5}#log .i{color:#93c5fd}#log .w{color:#fcd34d}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
+  td.id{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--muted);word-break:break-all}
+  .switch{position:relative;width:44px;height:26px;flex:none;display:inline-block}
+  .switch input{opacity:0;width:0;height:0}
+  .switch span{position:absolute;inset:0;background:#cbd5e1;border-radius:99px;transition:.15s}
+  .switch span:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s}
+  .switch input:checked+span{background:var(--accent)}
+  .switch input:checked+span:before{transform:translateX(18px)}
+  details summary{cursor:pointer;font-weight:600}
+  ol{padding-left:20px;margin:6px 0}
+</style>
+</head>
+<body>
+<header>
+  <h1>Mi Band 10/11 – Công cụ thông báo</h1>
+  <p>Bản thử nghiệm · Giai đoạn 0: kết nối, khám phá giao thức, quản lý danh sách ứng dụng</p>
+</header>
+<main>
+
+  <!-- 0. Môi trường -->
+  <div class="card" id="envCard">
+    <h2>Kiểm tra trình duyệt</h2>
+    <div id="envStatus"></div>
+    <details id="howto" style="margin-top:8px">
+      <summary>Cách mở trang này trên iPhone</summary>
+      <p class="small"><b>Cách 1 – Safari + tiện ích WebBLE (iOS 26 trở lên):</b></p>
+      <ol class="small">
+        <li>Cài ứng dụng <b>WebBLE</b> từ App Store.</li>
+        <li>Cài đặt → Ứng dụng → Safari → Tiện ích → bật <b>WebBLE</b>, cho phép trên trang này.</li>
+        <li>Mở lại trang này trong Safari.</li>
+      </ol>
+      <p class="small"><b>Cách 2 – Trình duyệt Bluefy:</b> cài <b>Bluefy – Web BLE Browser</b> từ App Store, mở địa chỉ trang này trong Bluefy.</p>
+      <p class="small muted">Trang phải được mở qua <b>https://</b> (ví dụ GitHub Pages); Web Bluetooth không chạy với tệp mở trực tiếp.</p>
+    </details>
+  </div>
+
+  <!-- 1. Kết nối -->
+  <div class="card">
+    <h2><span class="n">1</span>Kết nối vòng</h2>
+    <p class="small muted" style="margin-top:0">Bật Bluetooth, để vòng gần điện thoại. Nếu không thấy vòng: tạm đóng hẳn ứng dụng Mi Fitness rồi thử lại, hoặc bật "Hiện mọi thiết bị".</p>
+    <div class="row">
+      <button class="pri" id="btnScan">Tìm vòng</button>
+      <button id="btnDisconnect" disabled>Ngắt kết nối</button>
+      <label class="row small"><input type="checkbox" id="acceptAll"> Hiện mọi thiết bị</label>
+    </div>
+    <div class="row small" style="margin-top:8px">
+      <span class="muted">UUID dịch vụ thêm (cách nhau dấu phẩy):</span>
+      <input type="text" id="extraUuids" placeholder="vd: 0000fe95-0000-1000-8000-00805f9b34fb" style="flex:1;min-width:200px">
+    </div>
+    <div id="devInfo" style="margin-top:12px"></div>
+  </div>
+
+  <!-- 2. Khám phá -->
+  <div class="card">
+    <h2><span class="n">2</span>Dịch vụ &amp; đặc tính Bluetooth</h2>
+    <p class="small muted" style="margin-top:0">Liệt kê toàn bộ dịch vụ GATT của vòng. Có thể đọc, đăng ký nhận dữ liệu, hoặc gửi dữ liệu dạng hex để thử nghiệm.</p>
+    <button id="btnExplore" disabled>Liệt kê dịch vụ</button>
+    <div id="services"></div>
+  </div>
+
+  <!-- 3. Khóa xác thực -->
+  <div class="card">
+    <h2><span class="n">3</span>Khóa xác thực (auth key)</h2>
+    <p class="small muted" style="margin-top:0">Khóa 16 byte (32 ký tự hex) lấy từ tài khoản Xiaomi bằng công cụ <code>huami-token</code>. Khóa chỉ lưu trên máy này nếu bạn chọn "Ghi nhớ"; không bao giờ gửi đi đâu.</p>
+    <div class="row">
+      <input type="password" id="authKey" placeholder="0x… hoặc 32 ký tự hex" style="flex:1;min-width:220px" autocomplete="off">
+      <label class="row small"><input type="checkbox" id="rememberKey"> Ghi nhớ</label>
+      <button class="sm" id="btnCheckKey">Kiểm tra</button>
+    </div>
+    <div id="keyStatus" class="small" style="margin-top:6px"></div>
+    <p class="small warn">Bước bắt tay xác thực với vòng sẽ được thêm sau khi Giai đoạn 0 xác nhận giao thức; hiện công cụ chỉ kiểm tra định dạng khóa.</p>
+  </div>
+
+  <!-- 4. Danh sách ứng dụng -->
+  <div class="card">
+    <h2><span class="n">4</span>Ứng dụng được gửi thông báo lên vòng</h2>
+    <p class="small muted" style="margin-top:0">iPhone không cho trang web biết máy cài ứng dụng nào, nên danh sách dùng mã ứng dụng (bundle ID). Thêm mã khác ở cuối bảng. Danh sách lưu trên máy này.</p>
+    <table id="appTable"></table>
+    <div class="row" style="margin-top:10px">
+      <input type="text" id="newName" placeholder="Tên ứng dụng" style="flex:1;min-width:120px">
+      <input type="text" id="newId" placeholder="Bundle ID, vd: com.vng.zalo" style="flex:1.4;min-width:160px">
+      <button class="sm" id="btnAdd">Thêm</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="sm" id="btnExport">Xuất JSON</button>
+      <button class="sm" id="btnReset">Khôi phục mặc định</button>
+      <button class="sm pri" id="btnWrite" disabled title="Có sau Giai đoạn 0">Ghi xuống vòng</button>
+    </div>
+    <p class="small muted">Nút "Ghi xuống vòng" sẽ hoạt động khi đã xác định được lệnh cài đặt danh sách ứng dụng của Xiaomi.</p>
+  </div>
+
+  <!-- 5. Nhật ký -->
+  <div class="card">
+    <h2><span class="n">5</span>Nhật ký Bluetooth</h2>
+    <div id="log"></div>
+    <div class="row" style="margin-top:8px">
+      <button class="sm" id="btnCopyLog">Sao chép nhật ký</button>
+      <button class="sm" id="btnClearLog">Xóa</button>
+    </div>
+  </div>
+
+  <p class="small muted" style="text-align:center">Công cụ không chính thức, không liên quan đến Xiaomi hay Apple.</p>
+</main>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- tiện ích
+const $ = (s) => document.querySelector(s);
+const bt = navigator.bluetooth || navigator.webble || null;   // Safari+WebBLE dùng navigator.webble
+const KNOWN_SERVICES = {
+  "0000fe95-0000-1000-8000-00805f9b34fb": "Xiaomi (FE95)",
+  "0000180a-0000-1000-8000-00805f9b34fb": "Thông tin thiết bị",
+  "0000180f-0000-1000-8000-00805f9b34fb": "Pin",
+  "00001800-0000-1000-8000-00805f9b34fb": "Generic Access",
+  "00001801-0000-1000-8000-00805f9b34fb": "Generic Attribute",
+  "0000fee0-0000-1000-8000-00805f9b34fb": "Huami/Mi Band cũ (FEE0)",
+  "0000fee1-0000-1000-8000-00805f9b34fb": "Huami/Mi Band cũ (FEE1)",
+};
+const DEFAULT_SERVICES = [0xfe95, 0x180a, 0x180f, 0x1800, 0x1801, 0xfee0, 0xfee1];
+const DEFAULT_APPS = [
+  ["Điện thoại", "com.apple.mobilephone", true],
+  ["Tin nhắn (SMS/iMessage)", "com.apple.MobileSMS", true],
+  ["Zalo", "com.vng.zalo", true],
+  ["Messenger", "com.facebook.Messenger", true],
+  ["Facebook", "com.facebook.Facebook", false],
+  ["Telegram", "ph.telegra.Telegraph", false],
+  ["WhatsApp", "net.whatsapp.WhatsApp", false],
+  ["Viber", "com.viber", false],
+  ["Gmail", "com.google.Gmail", false],
+  ["Mail (Apple)", "com.apple.mobilemail", false],
+  ["Outlook", "com.microsoft.Office.Outlook", false],
+  ["Microsoft Teams", "com.microsoft.skype.teams", false],
+  ["Lịch (Apple)", "com.apple.mobilecal", true],
+  ["Instagram", "com.burbn.instagram", false],
+  ["TikTok", "com.zhiliaoapp.musically", false],
+];
+let device = null, server = null;
+const subscribed = new Map();
+
+function log(msg, cls = "") {
+  const el = $("#log");
+  const t = new Date().toLocaleTimeString("vi-VN", { hour12: false });
+  const line = document.createElement("div");
+  if (cls) line.className = cls;
+  line.textContent = `[${t}] ${msg}`;
+  el.append(line);
+  el.scrollTop = el.scrollHeight;
+}
+const hex = (dv) => [...new Uint8Array(dv.buffer || dv)].map((b) => b.toString(16).padStart(2, "0")).join(" ");
+function parseHex(s) {
+  const clean = s.replace(/^0x/i, "").replace(/[^0-9a-f]/gi, "");
+  if (!clean.length || clean.length % 2) throw new Error("Chuỗi hex không hợp lệ (số ký tự phải chẵn)");
+  return new Uint8Array(clean.match(/../g).map((x) => parseInt(x, 16)));
+}
+function uuidName(u) { return KNOWN_SERVICES[u] || ""; }
+function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+
+// ---------------------------------------------------------------- môi trường
+function checkEnv() {
+  const st = $("#envStatus");
+  if (!bt) {
+    st.innerHTML = `<span class="pill err">Không hỗ trợ Bluetooth</span>
+      <p class="small">Trình duyệt này chưa có Web Bluetooth. Safari trên iPhone không hỗ trợ sẵn — hãy dùng tiện ích WebBLE hoặc trình duyệt Bluefy (xem hướng dẫn bên dưới).</p>`;
+    $("#howto").open = true;
+    $("#btnScan").disabled = true;
+    return;
+  }
+  if (!window.isSecureContext) {
+    st.innerHTML = `<span class="pill warn">Cần https://</span><p class="small">Hãy mở trang qua địa chỉ https (ví dụ GitHub Pages).</p>`;
+  } else {
+    st.innerHTML = `<span class="pill ok">Sẵn sàng</span> <span class="small muted">${navigator.bluetooth ? "Web Bluetooth" : "WebBLE (Safari)"}</span>`;
+  }
+}
+
+// ---------------------------------------------------------------- kết nối
+async function scan() {
+  const extra = $("#extraUuids").value.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const optionalServices = [...DEFAULT_SERVICES, ...extra];
+  const opts = $("#acceptAll").checked
+    ? { acceptAllDevices: true, optionalServices }
+    : { filters: [{ namePrefix: "Xiaomi Smart Band" }, { namePrefix: "Xiaomi Band" }, { namePrefix: "Mi Smart Band" }, { namePrefix: "Smart Band" }, { services: [0xfe95] }], optionalServices };
+  try {
+    log("Đang tìm thiết bị…", "i");
+    device = await bt.requestDevice(opts);
+    log(`Đã chọn: ${device.name || "(không tên)"} · id ${device.id}`, "i");
+    device.addEventListener("gattserverdisconnected", () => {
+      log("Vòng đã ngắt kết nối", "w");
+      setConnected(false);
+    });
+    server = await device.gatt.connect();
+    log("Đã kết nối GATT", "i");
+    setConnected(true);
+    await readDeviceInfo();
+  } catch (e) {
+    log("Lỗi: " + (e.message || e), "e");
+    if (/cancel/i.test(e.message || "")) return;
+    alert("Không kết nối được: " + (e.message || e));
+  }
+}
+function setConnected(on) {
+  $("#btnDisconnect").disabled = !on;
+  $("#btnExplore").disabled = !on;
+  if (!on) { server = null; subscribed.clear(); }
+}
+async function disconnect() {
+  if (device && device.gatt.connected) device.gatt.disconnect();
+  setConnected(false);
+}
+async function readChar(svc, chr) {
+  try {
+    const s = await server.getPrimaryService(svc);
+    const c = await s.getCharacteristic(chr);
+    return await c.readValue();
+  } catch (e) { return null; }
+}
+async function readDeviceInfo() {
+  const dec = new TextDecoder();
+  const info = { "Tên": device.name || "" };
+  const pairs = [["Hãng", 0x2a29], ["Kiểu máy", 0x2a24], ["Số sê-ri", 0x2a25], ["Firmware", 0x2a26], ["Phần cứng", 0x2a27], ["Phần mềm", 0x2a28]];
+  for (const [label, uuid] of pairs) {
+    const v = await readChar(0x180a, uuid);
+    if (v) info[label] = dec.decode(v).replace(/\0+$/, "");
+  }
+  const bat = await readChar(0x180f, 0x2a19);
+  if (bat) info["Pin"] = bat.getUint8(0) + "%";
+  $("#devInfo").innerHTML = `<div class="kv">${Object.entries(info).map(([k, v]) => `<b>${esc(k)}</b><span>${esc(v)}</span>`).join("")}</div>`;
+  log("Thông tin: " + JSON.stringify(info), "i");
+}
+
+// ---------------------------------------------------------------- khám phá GATT
+function props(p) {
+  return ["read", "write", "writeWithoutResponse", "notify", "indicate"].filter((k) => p[k]).join(", ");
+}
+async function explore() {
+  const box = $("#services");
+  box.innerHTML = '<p class="small muted">Đang đọc…</p>';
+  try {
+    const services = await server.getPrimaryServices();
+    box.innerHTML = "";
+    if (!services.length) box.innerHTML = '<p class="small warn">Không thấy dịch vụ nào. Thêm UUID dịch vụ ở mục 1 rồi kết nối lại.</p>';
+    for (const s of services) {
+      const wrap = document.createElement("div");
+      wrap.className = "svc";
+      wrap.innerHTML = `<div>${esc(s.uuid)} <span class="muted">${esc(uuidName(s.uuid))}</span></div>`;
+      let chars = [];
+      try { chars = await s.getCharacteristics(); } catch (e) { log(`Không đọc được đặc tính của ${s.uuid}: ${e.message}`, "e"); }
+      for (const c of chars) wrap.append(charRow(c));
+      box.append(wrap);
+      log(`Dịch vụ ${s.uuid}: ${chars.length} đặc tính`, "i");
+    }
+  } catch (e) {
+    box.innerHTML = "";
+    log("Lỗi liệt kê: " + e.message, "e");
+  }
+}
+function charRow(c) {
+  const row = document.createElement("div");
+  row.className = "chr";
+  row.innerHTML = `<div><code>${esc(c.uuid)}</code> <span class="muted">· ${esc(props(c.properties))}</span></div>`;
+  const ctr = document.createElement("div");
+  ctr.className = "row";
+  ctr.style.marginTop = "6px";
+  if (c.properties.read) {
+    const b = button("Đọc", async () => {
+      try { const v = await c.readValue(); log(`ĐỌC ${short(c.uuid)}: ${hex(v)}`); } catch (e) { log(`Lỗi đọc ${short(c.uuid)}: ${e.message}`, "e"); }
+    });
+    ctr.append(b);
+  }
+  if (c.properties.notify || c.properties.indicate) {
+    const b = button("Nhận dữ liệu", async () => {
+      try {
+        if (subscribed.has(c.uuid)) {
+          await c.stopNotifications();
+          c.removeEventListener("characteristicvaluechanged", subscribed.get(c.uuid));
+          subscribed.delete(c.uuid);
+          b.textContent = "Nhận dữ liệu";
+          log(`Dừng nhận ${short(c.uuid)}`, "w");
+          return;
+        }
+        const h = (ev) => log(`◀ ${short(c.uuid)}: ${hex(ev.target.value)}`);
+        c.addEventListener("characteristicvaluechanged", h);
+        await c.startNotifications();
+        subscribed.set(c.uuid, h);
+        b.textContent = "Dừng nhận";
+        log(`Đang nhận dữ liệu từ ${short(c.uuid)}`, "i");
+      } catch (e) { log(`Lỗi đăng ký ${short(c.uuid)}: ${e.message}`, "e"); }
+    });
+    ctr.append(b);
+  }
+  if (c.properties.write || c.properties.writeWithoutResponse) {
+    const inp = document.createElement("input");
+    inp.type = "text";
+    inp.placeholder = "hex, vd: 01 02 0a";
+    inp.className = "mono";
+    inp.style.flex = "1";
+    inp.style.minWidth = "140px";
+    const b = button("Gửi", async () => {
+      try {
+        const data = parseHex(inp.value);
+        if (c.properties.write && c.writeValueWithResponse) await c.writeValueWithResponse(data);
+        else if (c.writeValueWithoutResponse) await c.writeValueWithoutResponse(data);
+        else await c.writeValue(data);
+        log(`▶ ${short(c.uuid)}: ${hex(data)}`);
+      } catch (e) { log(`Lỗi gửi ${short(c.uuid)}: ${e.message}`, "e"); }
+    });
+    ctr.append(inp, b);
+  }
+  row.append(ctr);
+  return row;
+}
+const short = (u) => (u.startsWith("0000") && u.endsWith("-0000-1000-8000-00805f9b34fb") ? u.slice(4, 8) : u);
+function button(label, fn) {
+  const b = document.createElement("button");
+  b.className = "sm";
+  b.textContent = label;
+  b.addEventListener("click", fn);
+  return b;
+}
+
+// ---------------------------------------------------------------- khóa xác thực
+function loadKey() {
+  try { const k = localStorage.getItem("mb_authkey"); if (k) { $("#authKey").value = k; $("#rememberKey").checked = true; } } catch (e) {}
+}
+function checkKey() {
+  const v = $("#authKey").value.trim().replace(/^0x/i, "");
+  const st = $("#keyStatus");
+  if (/^[0-9a-f]{32}$/i.test(v)) {
+    st.innerHTML = '<span class="ok">Định dạng khóa hợp lệ (16 byte).</span>';
+    try {
+      if ($("#rememberKey").checked) localStorage.setItem("mb_authkey", v);
+      else localStorage.removeItem("mb_authkey");
+    } catch (e) {}
+  } else {
+    st.innerHTML = '<span class="err">Khóa phải gồm đúng 32 ký tự hex (0-9, a-f).</span>';
+  }
+}
+
+// ---------------------------------------------------------------- danh sách ứng dụng
+let apps = [];
+function loadApps() {
+  try { apps = JSON.parse(localStorage.getItem("mb_apps") || "null"); } catch (e) { apps = null; }
+  if (!Array.isArray(apps)) apps = DEFAULT_APPS.map(([name, id, on]) => ({ name, id, on }));
+}
+function saveApps() { try { localStorage.setItem("mb_apps", JSON.stringify(apps)); } catch (e) {} }
+function renderApps() {
+  const t = $("#appTable");
+  t.innerHTML = "";
+  apps.forEach((a, i) => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td><b>${esc(a.name)}</b></td><td class="id">${esc(a.id)}</td>`;
+    const tdSw = document.createElement("td");
+    tdSw.style.width = "54px";
+    tdSw.innerHTML = `<label class="switch"><input type="checkbox" ${a.on ? "checked" : ""}><span></span></label>`;
+    tdSw.querySelector("input").addEventListener("change", (e) => { a.on = e.target.checked; saveApps(); });
+    const tdDel = document.createElement("td");
+    tdDel.style.width = "36px";
+    tdDel.append(button("✕", () => { apps.splice(i, 1); saveApps(); renderApps(); }));
+    tr.append(tdSw, tdDel);
+    t.append(tr);
+  });
+}
+function addApp() {
+  const name = $("#newName").value.trim();
+  const id = $("#newId").value.trim();
+  if (!name || !/^[A-Za-z0-9.\-]+$/.test(id)) { alert("Nhập tên và bundle ID hợp lệ (chữ, số, dấu chấm)"); return; }
+  if (apps.some((a) => a.id.toLowerCase() === id.toLowerCase())) { alert("Mã này đã có trong danh sách"); return; }
+  apps.push({ name, id, on: true });
+  saveApps(); renderApps();
+  $("#newName").value = ""; $("#newId").value = "";
+}
+function exportApps() {
+  const data = JSON.stringify(apps.filter((a) => a.on).map(({ name, id }) => ({ name, id })), null, 2);
+  const blob = new Blob([data], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "danh-sach-ung-dung-mi-band.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// ---------------------------------------------------------------- gắn sự kiện
+$("#btnScan").addEventListener("click", scan);
+$("#btnDisconnect").addEventListener("click", disconnect);
+$("#btnExplore").addEventListener("click", explore);
+$("#btnCheckKey").addEventListener("click", checkKey);
+$("#btnAdd").addEventListener("click", addApp);
+$("#btnExport").addEventListener("click", exportApps);
+$("#btnReset").addEventListener("click", () => { if (confirm("Khôi phục danh sách mặc định?")) { try { localStorage.removeItem("mb_apps"); } catch (e) {} loadApps(); renderApps(); } });
+$("#btnCopyLog").addEventListener("click", async () => {
+  const txt = $("#log").innerText;
+  try { await navigator.clipboard.writeText(txt); log("Đã sao chép nhật ký", "i"); } catch (e) { alert(txt); }
+});
+$("#btnClearLog").addEventListener("click", () => { $("#log").innerHTML = ""; });
+
+checkEnv();
+loadKey();
+loadApps();
+renderApps();
+log("Trang đã sẵn sàng" + (bt ? "" : " (chưa có Web Bluetooth)"), bt ? "i" : "w");
+</script>
+</body>
+</html>
