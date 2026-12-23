@@ -53,7 +53,7 @@
 <body>
 <header>
   <h1>Mi Band 10/11 – Công cụ thông báo</h1>
-  <p>Bản thử nghiệm · Giai đoạn 0: kết nối, khám phá giao thức, quản lý danh sách ứng dụng</p>
+  <p>Bản thử nghiệm 0.2 · Giai đoạn 0: kết nối, khám phá giao thức, quản lý danh sách ứng dụng</p>
 </header>
 <main>
 
@@ -156,7 +156,10 @@ const KNOWN_SERVICES = {
   "0000fee0-0000-1000-8000-00805f9b34fb": "Huami/Mi Band cũ (FEE0)",
   "0000fee1-0000-1000-8000-00805f9b34fb": "Huami/Mi Band cũ (FEE1)",
 };
-const DEFAULT_SERVICES = [0xfe95, 0x180a, 0x180f, 0x1800, 0x1801, 0xfee0, 0xfee1];
+const U = (n) => "0000" + n.toString(16).padStart(4, "0") + "-0000-1000-8000-00805f9b34fb"; // UUID đầy đủ (một số trình duyệt iOS không nhận số rút gọn)
+const DEFAULT_SERVICES = [0xfe95, 0x180a, 0x180f, 0x1800, 0x1801, 0xfee0, 0xfee1].map(U);
+const errText = (e) => [e && e.name, e && e.message, e && e.code !== undefined ? "mã " + e.code : ""].filter(Boolean).join(" · ") || String(e);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const DEFAULT_APPS = [
   ["Điện thoại", "com.apple.mobilephone", true],
   ["Tin nhắn (SMS/iMessage)", "com.apple.MobileSMS", true],
@@ -218,24 +221,41 @@ async function scan() {
   const optionalServices = [...DEFAULT_SERVICES, ...extra];
   const opts = $("#acceptAll").checked
     ? { acceptAllDevices: true, optionalServices }
-    : { filters: [{ namePrefix: "Xiaomi Smart Band" }, { namePrefix: "Xiaomi Band" }, { namePrefix: "Mi Smart Band" }, { namePrefix: "Smart Band" }, { services: [0xfe95] }], optionalServices };
+    : { filters: [{ namePrefix: "Xiaomi" }, { namePrefix: "Mi Smart Band" }, { namePrefix: "Smart Band" }, { namePrefix: "Band" }], optionalServices };
+  // Bước 1: chọn thiết bị
   try {
-    log("Đang tìm thiết bị…", "i");
+    log("Bước 1/3: mở bảng chọn thiết bị" + ($("#acceptAll").checked ? " (mọi thiết bị)" : ""), "i");
     device = await bt.requestDevice(opts);
     log(`Đã chọn: ${device.name || "(không tên)"} · id ${device.id}`, "i");
-    device.addEventListener("gattserverdisconnected", () => {
-      log("Vòng đã ngắt kết nối", "w");
-      setConnected(false);
-    });
-    server = await device.gatt.connect();
-    log("Đã kết nối GATT", "i");
-    setConnected(true);
-    await readDeviceInfo();
   } catch (e) {
-    log("Lỗi: " + (e.message || e), "e");
-    if (/cancel/i.test(e.message || "")) return;
-    alert("Không kết nối được: " + (e.message || e));
+    log("Lỗi ở bước chọn thiết bị: " + errText(e), "e");
+    if (!$("#acceptAll").checked) log("Gợi ý: tích «Hiện mọi thiết bị» rồi bấm Tìm vòng lại.", "w");
+    alert("Lỗi khi chọn thiết bị: " + errText(e) + "\nXem mục 5 – Nhật ký.");
+    return;
   }
+  device.addEventListener("gattserverdisconnected", () => { log("Vòng đã ngắt kết nối", "w"); setConnected(false); });
+  // Bước 2: kết nối GATT (thử lại 3 lần)
+  for (let i = 1; i <= 3; i++) {
+    try {
+      log(`Bước 2/3: kết nối GATT, lần ${i}…`, "i");
+      server = await Promise.race([device.gatt.connect(), sleep(15000).then(() => { throw new Error("Quá 15 giây không phản hồi"); })]);
+      log("Đã kết nối GATT", "i");
+      break;
+    } catch (e) {
+      log(`Lỗi kết nối lần ${i}: ${errText(e)}`, "e");
+      server = null;
+      if (i < 3) await sleep(1500);
+    }
+  }
+  if (!server) {
+    log("Không kết nối được. Thử: đóng hẳn Mi Fitness; tắt/bật Bluetooth; đưa vòng sát điện thoại; rồi Tìm vòng lại.", "w");
+    alert("Không kết nối được với vòng. Xem mục 5 – Nhật ký và gửi lại nội dung.");
+    return;
+  }
+  setConnected(true);
+  // Bước 3: đọc thông tin
+  log("Bước 3/3: đọc thông tin thiết bị", "i");
+  try { await readDeviceInfo(); } catch (e) { log("Lỗi đọc thông tin: " + errText(e), "e"); }
 }
 function setConnected(on) {
   $("#btnDisconnect").disabled = !on;
@@ -248,10 +268,10 @@ async function disconnect() {
 }
 async function readChar(svc, chr) {
   try {
-    const s = await server.getPrimaryService(svc);
-    const c = await s.getCharacteristic(chr);
+    const s = await server.getPrimaryService(U(svc));
+    const c = await s.getCharacteristic(U(chr));
     return await c.readValue();
-  } catch (e) { return null; }
+  } catch (e) { log(`Không đọc được ${svc.toString(16)}/${chr.toString(16)}: ${errText(e)}`, "w"); return null; }
 }
 async function readDeviceInfo() {
   const dec = new TextDecoder();
@@ -290,7 +310,7 @@ async function explore() {
     }
   } catch (e) {
     box.innerHTML = "";
-    log("Lỗi liệt kê: " + e.message, "e");
+    log("Lỗi liệt kê: " + errText(e), "e");
   }
 }
 function charRow(c) {
@@ -436,7 +456,8 @@ checkEnv();
 loadKey();
 loadApps();
 renderApps();
-log("Trang đã sẵn sàng" + (bt ? "" : " (chưa có Web Bluetooth)"), bt ? "i" : "w");
+log("Trang đã sẵn sàng" + (bt ? "" : " (chưa có Web Bluetooth)") + " · phiên bản 0.2", bt ? "i" : "w");
+log("Trình duyệt: " + navigator.userAgent, "i");
 </script>
 </body>
 </html>
